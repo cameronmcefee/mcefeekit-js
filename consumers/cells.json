@@ -1,0 +1,68 @@
+{
+  "node10-esnext": {
+    "packageType": null,
+    "compilerOptions": {
+      "module": "ESNext",
+      "moduleResolution": "node",
+      "verbatimModuleSyntax": true
+    },
+    "compilers": [
+      "5.1.6"
+    ],
+    "syntax": "esm"
+  },
+  "node10-commonjs": {
+    "packageType": null,
+    "compilerOptions": {
+      "module": "CommonJS",
+      "moduleResolution": "node",
+      "verbatimModuleSyntax": true
+    },
+    "compilers": [
+      "5.1.6"
+    ],
+    "syntax": "cjs"
+  },
+  "nodenext-esm": {
+    "packageType": "module",
+    "compilerOptions": {
+      "module": "NodeNext",
+      "moduleResolution": "NodeNext",
+      "verbatimModuleSyntax": true
+    },
+    "compilers": [
+      "5.1.6",
+      "6.0.3",
+      "7.0.2"
+    ],
+    "syntax": "esm"
+  },
+  "nodenext-cjs": {
+    "packageType": "commonjs",
+    "compilerOptions": {
+      "module": "NodeNext",
+      "moduleResolution": "NodeNext",
+      "verbatimModuleSyntax": true
+    },
+    "compilers": [
+      "5.1.6",
+      "6.0.3",
+      "7.0.2"
+    ],
+    "syntax": "cjs"
+  },
+  "bundler-esm": {
+    "packageType": "module",
+    "compilerOptions": {
+      "module": "ESNext",
+      "moduleResolution": "Bundler",
+      "verbatimModuleSyntax": true
+    },
+    "compilers": [
+      "5.1.6",
+      "6.0.3",
+      "7.0.2"
+    ],
+    "syntax": "esm"
+  }
+}

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+# Linux only: hosted macOS minutes cost ten times as much, and nothing here
+# depends on the platform.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Committed dist equals a fresh build
+        run: node scripts/check-dist.mjs
+      - name: Browser-safe types (no Node typings reach /versioned)
+        run: npm run check:browser-types
+      - name: Tests, ESM and CommonJS builds
+        run: node --test test/*.test.mjs
+
+  consumers:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Type-check consumer cells (node, NodeNext, bundler under TypeScript 5.1.6, 6.0.3, and 7)
+        run: node scripts/consumers.mjs types
+      - name: require() and import() from the installed tarball
+        run: node scripts/consumers.mjs runtime
+      - name: esbuild browser bundle
+        run: node scripts/consumers.mjs browser
+      - name: Jest 28 with ts-jest
+        run: node scripts/consumers.mjs jest
+      - name: pnpm 10 install, scripts ignored
+        run: node scripts/consumers.mjs pnpm
+      - name: Types resolve under every module setting (attw)
+        run: node scripts/consumers.mjs attw
