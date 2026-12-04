@@ -9,19 +9,23 @@
     "tenth": 0.1,
     "sum": 0.30000000000000004,
     "negative": -12.5,
-    "largeInteger": 9007199254740993,
     "maxSafe": 9007199254740991,
     "float": 1.5e300,
-    "trailingZeros": 2.50
+    "trailingZeros": 2.50,
+    "oneMillionth": 0.000001,
+    "twentyDigits": 1e20,
+    "twentyOneDigits": 1.2345678901234568e20,
+    "smallest": 5e-324,
+    "largest": 1.7976931348623157e308,
+    "onePointFive": 1.5,
+    "negativeQuarter": -2.25
   },
   "escapes": "quote \" backslash \\ slash / backspace \b formfeed \f newline \n return \r tab \t bell \u0007 unit \u001f del \u007f line   para  ",
   "unicode": "café é 日本語 😀 😀",
-  "loneSurrogates": ["\ud800", "\udc00", "a\ud83dz"],
   "keys": {
     "😀": "astral",
     "ﬁ": "ligature",
     "é": "latin",
-    "é": "combining",
     "Z": "upper",
     "a": "lower",
     "B": "upper b",

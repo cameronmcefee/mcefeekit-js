@@ -1,0 +1,14 @@
+{
+  "keys": {
+    "é": "decomposed",
+    "z": "last",
+    "é": "precomposed",
+    "\ud800": "lone high surrogate key"
+  },
+  "largeInteger": 9007199254740992,
+  "loneSurrogates": [
+    "\ud800",
+    "\udc00",
+    "a\ud83dz"
+  ]
+}

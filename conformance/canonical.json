@@ -18,18 +18,12 @@
     "a b": "space",
     "a/b": "slash",
     "b": "lower b",
-    "é": "combining",
     "quote\"key": "escaped key",
     "é": "latin",
     "😀": "astral",
     "ﬁ": "ligature"
   },
   "kind": "conformance",
-  "loneSurrogates": [
-    "\ud800",
-    "\udc00",
-    "a\ud83dz"
-  ],
   "nested": {
     "array": [
       {
@@ -71,14 +65,20 @@
     "bigExponent": 1e+21,
     "exponent": 100,
     "float": 1.5e+300,
-    "largeInteger": 9007199254740992,
+    "largest": 1.7976931348623157e+308,
     "maxSafe": 9007199254740991,
     "negative": -12.5,
+    "negativeQuarter": -2.25,
     "negativeZero": 0,
+    "oneMillionth": 0.000001,
+    "onePointFive": 1.5,
     "smallExponent": 1e-7,
+    "smallest": 5e-324,
     "sum": 0.30000000000000004,
     "tenth": 0.1,
     "trailingZeros": 2.5,
+    "twentyDigits": 100000000000000000000,
+    "twentyOneDigits": 123456789012345680000,
     "zeroPointZero": 0
   },
   "unicode": "café é 日本語 😀 😀",
