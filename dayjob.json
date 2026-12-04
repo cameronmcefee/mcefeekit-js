@@ -1,0 +1,8 @@
+{
+  "kinds": {
+    "build": { "weight": 0.25 },
+    "test": { "weight": 0.25 },
+    "check": { "weight": 0.25 },
+    "consumers": { "weight": 0.5 }
+  }
+}

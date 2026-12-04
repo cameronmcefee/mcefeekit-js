@@ -1,0 +1,48 @@
+{
+  "zeta": [3, 1, 2],
+  "numbers": {
+    "negativeZero": -0,
+    "zeroPointZero": 0.0,
+    "exponent": 1E2,
+    "bigExponent": 1e21,
+    "smallExponent": 1e-7,
+    "tenth": 0.1,
+    "sum": 0.30000000000000004,
+    "negative": -12.5,
+    "largeInteger": 9007199254740993,
+    "maxSafe": 9007199254740991,
+    "float": 1.5e300,
+    "trailingZeros": 2.50
+  },
+  "escapes": "quote \" backslash \\ slash / backspace \b formfeed \f newline \n return \r tab \t bell \u0007 unit \u001f del \u007f line   para  ",
+  "unicode": "café é 日本語 😀 😀",
+  "loneSurrogates": ["\ud800", "\udc00", "a\ud83dz"],
+  "keys": {
+    "😀": "astral",
+    "ﬁ": "ligature",
+    "é": "latin",
+    "é": "combining",
+    "Z": "upper",
+    "a": "lower",
+    "B": "upper b",
+    "b": "lower b",
+    "10": "ten",
+    "2": "two",
+    "": "empty",
+    "\u001f": "control",
+    "a b": "space",
+    "a/b": "slash",
+    "quote\"key": "escaped key"
+  },
+  "__proto__": { "polluted": true },
+  "nested": {
+    "emptyObject": {},
+    "emptyArray": [],
+    "array": [{ "b": 1, "a": 2 }, [], {}, [[], [1, [2, []]]], null, true, false],
+    "deep": { "z": { "y": { "x": [ { "w": null } ] } } }
+  },
+  "booleans": [true, false],
+  "nothing": null,
+  "version": 3,
+  "kind": "conformance"
+}

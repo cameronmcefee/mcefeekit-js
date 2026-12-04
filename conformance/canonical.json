@@ -1,0 +1,91 @@
+{
+  "__proto__": {
+    "polluted": true
+  },
+  "booleans": [
+    true,
+    false
+  ],
+  "escapes": "quote \" backslash \\ slash / backspace \b formfeed \f newline \n return \r tab \t bell \u0007 unit \u001f del  line   para  ",
+  "keys": {
+    "": "empty",
+    "\u001f": "control",
+    "10": "ten",
+    "2": "two",
+    "B": "upper b",
+    "Z": "upper",
+    "a": "lower",
+    "a b": "space",
+    "a/b": "slash",
+    "b": "lower b",
+    "é": "combining",
+    "quote\"key": "escaped key",
+    "é": "latin",
+    "😀": "astral",
+    "ﬁ": "ligature"
+  },
+  "kind": "conformance",
+  "loneSurrogates": [
+    "\ud800",
+    "\udc00",
+    "a\ud83dz"
+  ],
+  "nested": {
+    "array": [
+      {
+        "a": 2,
+        "b": 1
+      },
+      [],
+      {},
+      [
+        [],
+        [
+          1,
+          [
+            2,
+            []
+          ]
+        ]
+      ],
+      null,
+      true,
+      false
+    ],
+    "deep": {
+      "z": {
+        "y": {
+          "x": [
+            {
+              "w": null
+            }
+          ]
+        }
+      }
+    },
+    "emptyArray": [],
+    "emptyObject": {}
+  },
+  "nothing": null,
+  "numbers": {
+    "bigExponent": 1e+21,
+    "exponent": 100,
+    "float": 1.5e+300,
+    "largeInteger": 9007199254740992,
+    "maxSafe": 9007199254740991,
+    "negative": -12.5,
+    "negativeZero": 0,
+    "smallExponent": 1e-7,
+    "sum": 0.30000000000000004,
+    "tenth": 0.1,
+    "trailingZeros": 2.5,
+    "zeroPointZero": 0
+  },
+  "unicode": "café é 日本語 😀 😀",
+  "version": 3,
+  "zeta": [
+    3,
+    1,
+    2
+  ]
+}
