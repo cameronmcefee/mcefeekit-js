@@ -10,8 +10,8 @@ A small JavaScript kit with no runtime dependencies. It ships ESM and CommonJS b
 Install by tag. There is no registry and no token:
 
 ```sh
-npm install github:cameronmcefee/mcefeekit-js#v1.1.0
-pnpm add github:cameronmcefee/mcefeekit-js#v1.1.0
+npm install github:cameronmcefee/mcefeekit-js#v1.2.0
+pnpm add github:cameronmcefee/mcefeekit-js#v1.2.0
 ```
 
 The built files are committed in each tag, so installing never runs a build. For that reason `package.json` has no `build`, `prepare`, `prepack`, or install scripts, which would make npm install every devDependency when it installs from git; a test asserts it. pnpm’s `onlyBuiltDependencies` setting and Node’s refusal to strip types inside `node_modules` don’t matter.
@@ -60,13 +60,13 @@ InboxItem.save(item); // canonical text of { version: 1, … }, ending in a newl
 
 ### What `load` refuses
 
-Each refusal is reported through `store.report` and then thrown, with what was expected, what arrived, and where:
+Each refusal is thrown with what was expected, what arrived, and where, and all but `newer_version` are first reported through `store.report`:
 
 | `code` | When |
 | --- | --- |
 | `not_object` | The value is one JSON can’t hold: `undefined`, a function, a symbol, a bigint, a non-finite number, or a non-plain object such as a `Map`. A bare array or scalar is not refused here; it is version 0. |
 | `invalid_version` | `version` isn’t a whole number at or above 0: a string, `null`, a boolean, a fraction, a negative. Only a missing key means version 0. |
-| `newer_version` | The version is newer than the newest entry. |
+| `newer_version` | The version is newer than the newest entry. Thrown but never reported: it is a person who hasn’t updated, not a defect. Catch it and ask them to update. |
 | `older_version` | The version is older than the oldest entry, including a missing key, a bare array, or a bare scalar when there is no version 0. |
 | `kind_mismatch` | A version 1 or later file’s `kind` isn’t the model’s. |
 | `parse_failed` | A version’s `parse` threw. |
@@ -155,7 +155,7 @@ A repo can instead call the reusable workflow, which checks out the history and 
 ```yaml
 jobs:
   golden-files:
-    uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.1.0
+    uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.2.0
     # Optional: a JSON array of runner labels. Defaults to ["ubuntu-latest"].
     with:
       runs-on: '["self-hosted", "macOS"]'

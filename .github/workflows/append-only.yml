@@ -2,7 +2,7 @@
 #
 #   jobs:
 #     golden-files:
-#       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.1.0
+#       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.2.0
 #
 # A repo on self-hosted runners passes their labels as a JSON array, because a
 # reusable workflow input can't be a list:
