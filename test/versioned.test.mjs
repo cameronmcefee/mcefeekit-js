@@ -157,7 +157,7 @@ for (const { name: flavor, versioned } of flavors) {
       assert.deepEqual(seen, { format: "recipe/0" });
     });
 
-    it("removes a declared kind before parse in every version, version 0 included", () => {
+    it("removes a declared kind before parse from version 1 on, and leaves a version 0 body as it arrived", () => {
       const { store } = recorder();
       const seen = [];
       const model = versionedModel({
@@ -172,7 +172,7 @@ for (const { name: flavor, versioned } of flavors) {
       });
       model.load({ kind: "legacy-field", a: 1 }, "x");
       model.load({ version: 1, kind: "recipe", a: 1 }, "x");
-      assert.deepEqual(seen, [{ a: 1 }, { a: 1 }]);
+      assert.deepEqual(seen, [{ kind: "legacy-field", a: 1 }, { a: 1 }]);
     });
 
     it("does not mutate the value it is given", () => {
@@ -456,6 +456,20 @@ for (const { name: flavor, versioned } of flavors) {
       assert.throws(() => model.save({ version: 1 }), (e) => e.code === "save_reserved_key");
       const { model: kinded } = inboxItem(store, { kind: "k" });
       assert.throws(() => kinded.save({ kind: "other" }), (e) => e.code === "save_reserved_key");
+    });
+
+    it("does not treat kind as reserved at version 0, and writes none there", () => {
+      const { store } = recorder();
+      const { model } = inboxItem(store, { kind: "k" });
+      assert.equal(model.saveAt(0, { kind: "legacy", title: "A" }), '{\n  "kind": "legacy",\n  "title": "A"\n}\n');
+      assert.throws(() => model.saveAt(1, { kind: "legacy" }), (e) => e.code === "save_reserved_key");
+      assert.throws(() => model.saveAt(0, { version: 0 }), (e) => e.code === "save_reserved_key");
+    });
+
+    it("a model whose only version is 0 saves its version and no kind, and may have a kind field of its own", () => {
+      const { store } = recorder();
+      const model = versionedModel({ name: "M", kind: "k", store, versions: [{ version: 0, parse: identity }], upgrades: [] });
+      assert.equal(model.save({ kind: "own", a: 1 }), '{\n  "a": 1,\n  "kind": "own",\n  "version": 0\n}\n');
     });
 
     it("saveAt writes version 0 as a legacy file with no version key", () => {

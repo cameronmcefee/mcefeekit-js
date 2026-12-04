@@ -138,6 +138,19 @@ for (const { name: flavor, versioned, testing } of flavors) {
       failsWith({ model: recipe(), dir }, "v0.json", "no \"version\" key");
     });
 
+    it("keeps a version 0 file's own kind field, in decode and re-serialization", () => {
+      const dir = copyFixtures(`${flavor}-v0-kind`);
+      writeFileSync(join(dir, "v0.json"), '{\n  "kind": "legacy",\n  "title": "Soup"\n}\n');
+      const model = recipe({
+        versions: [
+          { version: 0, parse: (value) => ({ kind: value.kind, title: value.title }) },
+          { version: 1, parse: (value) => ({ name: value.name, servings: value.servings }) },
+        ],
+        upgrades: [(v0) => ({ name: v0.title, servings: 1 })],
+      });
+      checkGoldenFiles({ model, dir });
+    });
+
     it("fails for a v1 file with the wrong kind", () => {
       const dir = copyFixtures(`${flavor}-kind`);
       writeFileSync(join(dir, "v1.json"), '{\n  "kind": "other",\n  "name": "A",\n  "servings": 1,\n  "version": 1\n}\n');

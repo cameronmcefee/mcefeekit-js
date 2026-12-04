@@ -92,7 +92,7 @@ export function checkGoldenFiles(options: CheckGoldenFilesOptions): GoldenFilesR
     }
 
     // The file's own version, decoded without upgrading, then written back.
-    const body = withoutKeys(parsed, model.kind === undefined ? ["version"] : ["version", "kind"]);
+    const body = withoutKeys(parsed, model.kind === undefined || version === 0 ? ["version"] : ["version", "kind"]);
     let decoded: unknown;
     try {
       decoded = entry.parse(body);

@@ -243,9 +243,10 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
     throw error;
   };
 
-  // `version` is always the package's to write, and `kind` is too when the
-  // model declares one, so neither may already be part of the model.
-  const reservedKeys = kind === undefined ? ["version"] : ["version", "kind"];
+  // Version 0 is the shape from before this scheme, so it never carries `kind`:
+  // only `version` 1 and later have it written, stripped, and checked.
+  const reservedKeys = (version: number | undefined): readonly string[] =>
+    kind === undefined || version === undefined || version < 1 ? ["version"] : ["version", "kind"];
 
   const writeEnvelope = (version: number | undefined, value: unknown): string => {
     if (!isPlainObject(value)) {
@@ -254,7 +255,7 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
         `${name} expected an object to save, but received ${describe(value)}. Wrap a bare array or scalar in an object, such as { items: […] }.`,
       );
     }
-    for (const reserved of reservedKeys) {
+    for (const reserved of reservedKeys(version)) {
       if (Object.prototype.hasOwnProperty.call(value, reserved)) {
         throw new VersionedModelError(
           "save_reserved_key",
@@ -265,7 +266,7 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
     const envelope: Record<string, unknown> = copyOwn(value);
     if (version !== undefined) {
       defineOwn(envelope, "version", version);
-      if (kind !== undefined) defineOwn(envelope, "kind", kind);
+      if (kind !== undefined && version >= 1) defineOwn(envelope, "kind", kind);
     }
     return canonicalStringify(envelope);
   };
@@ -296,9 +297,9 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
       }
       const version = rawVersion;
 
-      // Version 0 files have no `version` key, so for them this only copies; any
-      // other legacy marker, such as `format`, stays for the version 0 decoder.
-      const body = copyWithout(value, reservedKeys);
+      // A version 0 body reaches its `parse` as it arrived, apart from an explicit
+      // `version` key: its `kind` and legacy markers such as `format` are its own.
+      const body = copyWithout(value, reservedKeys(version));
 
       if (kind !== undefined && version >= 1) {
         const arrivedKind = (value as { kind?: unknown }).kind;

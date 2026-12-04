@@ -99,14 +99,14 @@ function versionedModel(options) {
         }
         throw error;
     };
-    // `version` is always the package's to write, and `kind` is too when the
-    // model declares one, so neither may already be part of the model.
-    const reservedKeys = kind === undefined ? ["version"] : ["version", "kind"];
+    // Version 0 is the shape from before this scheme, so it never carries `kind`:
+    // only `version` 1 and later have it written, stripped, and checked.
+    const reservedKeys = (version) => kind === undefined || version === undefined || version < 1 ? ["version"] : ["version", "kind"];
     const writeEnvelope = (version, value) => {
         if (!isPlainObject(value)) {
             throw new VersionedModelError("save_not_object", `${name} expected an object to save, but received ${describe(value)}. Wrap a bare array or scalar in an object, such as { items: […] }.`);
         }
-        for (const reserved of reservedKeys) {
+        for (const reserved of reservedKeys(version)) {
             if (Object.prototype.hasOwnProperty.call(value, reserved)) {
                 throw new VersionedModelError("save_reserved_key", `${name} expected a model without a "${reserved}" key, because save writes it, but received one that has it.`);
             }
@@ -114,7 +114,7 @@ function versionedModel(options) {
         const envelope = copyOwn(value);
         if (version !== undefined) {
             defineOwn(envelope, "version", version);
-            if (kind !== undefined)
+            if (kind !== undefined && version >= 1)
                 defineOwn(envelope, "kind", kind);
         }
         return canonicalStringify(envelope);
@@ -134,9 +134,9 @@ function versionedModel(options) {
                 return refuse({ code: "invalid_version", model: name, location, arrivedVersion: describe(rawVersion) }, "version to be a whole number at or above 0", describe(rawVersion), location);
             }
             const version = rawVersion;
-            // Version 0 files have no `version` key, so for them this only copies; any
-            // other legacy marker, such as `format`, stays for the version 0 decoder.
-            const body = copyWithout(value, reservedKeys);
+            // A version 0 body reaches its `parse` as it arrived, apart from an explicit
+            // `version` key: its `kind` and legacy markers such as `format` are its own.
+            const body = copyWithout(value, reservedKeys(version));
             if (kind !== undefined && version >= 1) {
                 const arrivedKind = value.kind;
                 if (arrivedKind !== kind) {
