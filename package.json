@@ -45,7 +45,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build:dist": "node scripts/build.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "check:browser-types": "tsc -p tsconfig.browser.json",
     "test": "node --test test/*.test.mjs",
