@@ -14,7 +14,7 @@ npm install github:cameronmcefee/mcefeekit-js#v1.0.0
 pnpm add github:cameronmcefee/mcefeekit-js#v1.0.0
 ```
 
-The built files are committed in each tag, so installing never runs a build. pnpm’s `onlyBuiltDependencies` setting and Node’s refusal to strip types inside `node_modules` don’t matter.
+The built files are committed in each tag, so installing never runs a build. For that reason `package.json` has no `build`, `prepare`, `prepack`, or install scripts, which would make npm install every devDependency when it installs from git; a test asserts it. pnpm’s `onlyBuiltDependencies` setting and Node’s refusal to strip types inside `node_modules` don’t matter.
 
 TypeScript 5.1 and later read the types under `moduleResolution` `node`, `node16`, `nodenext`, and `bundler`. For `node`, which ignores `exports`, the package maps each subpath with `typesVersions`.
 
@@ -24,7 +24,7 @@ TypeScript 5.1 and later read the types under `moduleResolution` `node`, `node16
 - A file with no `version` key is version 0, the shape from before versioning. Its 0→1 step can be a no-op.
 - A bare array or scalar is wrapped in an object, such as `{ "version": 1, "items": […] }`.
 - Every shipped version stays as its own type, with one upgrade step from N to N+1.
-- `kind`, where a format has one, is written next to `version` and checked on load.
+- `kind`, where a format has one, is written next to `version` from version 1 on and checked on load. Version 0 has none.
 
 ## Defining a model
 
@@ -54,7 +54,7 @@ InboxItem.save(item); // canonical text of { version: 1, … }, ending in a newl
 - Types are inferred from `versions` and `upgrades`. A missing step, an extra step, or a step with the wrong types fails to compile on TypeScript’s strictest settings.
 - The version number is written in each entry, not taken from its position. `versionedModel` throws at definition time when the numbers don’t run from the first without a gap, when `upgrades` isn’t one shorter than `versions`, or when `store`, a `parse`, or a step isn’t what it should be.
 - `load` takes the parsed JSON value, so reading the file stays yours. It removes `version` (and `kind`) before handing the rest to that version’s `parse`, and `save` writes them back, so model types never carry them. A version 0 file has no `version` key, so its `parse` sees the value as it arrived, legacy markers included.
-- `kind` is an option on the model: `versionedModel({ name, kind: "recipe", … })`. It is checked from version 1 on, and a mismatch is refused.
+- `kind` is an option on the model: `versionedModel({ name, kind: "recipe", … })`. From version 1 on, `load` checks it (a mismatch is refused) and removes it with `version` before `parse`, and `save` writes it back. Version 0 never has a `kind` of its own: its `parse` sees the body exactly as it arrived, minus an explicit `version` key.
 - `save` writes the canonical form below, and refuses a value that isn’t an object, or that already has a `version` key (or a `kind` key, when the model declares a kind).
 - `store` and the other parts of a model are plain objects. There are no singletons, so tests pass in a store that records.
 
@@ -100,7 +100,7 @@ Match on `name` and `code`, never `instanceof`: the ESM and CommonJS builds each
 - Numbers are written as `JSON.stringify` does, and `-0` is written as `0`.
 - It refuses what JSON can’t hold instead of dropping it: `NaN`, infinities, `undefined`, functions, symbols, bigints, and objects with `toJSON` (so a `Date` is refused too).
 
-`conformance/input.json` has its keys deliberately out of order, and `conformance/canonical.json` is the exact bytes expected. Any other implementation can check its writer against the pair.
+`conformance/input.json` has its keys deliberately out of order, and `conformance/canonical.json` is the exact bytes expected. Any other implementation can check its writer against the pair, so it holds only values every implementation can load. `conformance/js-only/` is the same kind of pair for what only JavaScript can hold: lone surrogates, keys that are canonically equivalent, and an integer past 2⁵³.
 
 ## Golden files
 
@@ -156,16 +156,16 @@ A repo can instead call the reusable workflow, which checks out the history and 
 jobs:
   golden-files:
     uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.0.0
-    with:
-      kit-ref: v1.0.0 # the same tag as after the @
 ```
+
+The workflow takes the script from the same commit as the workflow file, so the tag after the `@` is the only version to keep. It has `contents: read` permission only.
 
 ## Releasing
 
 A tag is the release, and installing by tag means the tag must contain the built files.
 
-1. Bump `version` in `package.json`, run `node scripts/build.mjs`, and commit `package.json` and `dist/` together.
-2. Run `node scripts/release.mjs <version>`, such as `1.0.0`. It tags `v<version>` locally only if the working tree is clean, `package.json`’s version equals the tag, `dist/` equals a fresh build, and the tag doesn’t exist yet. It never moves a tag.
+1. Bump `version` in `package.json`, run `npm run build:dist`, and commit `package.json` and `dist/` together.
+2. Run `node scripts/release.mjs <version>`, such as `1.0.0`. It tags `v<version>` locally only if the working tree is clean, `package.json`’s version equals the tag, the tag doesn’t exist yet, HEAD is on `origin/main`, the `ci.yml` run for HEAD on `main` is green (read with `gh run list`), and `dist/` equals a fresh build. It never moves a tag.
 3. Push the tag: `git push origin v<version>`.
 4. Before announcing a release, install the tag from a clean temp project with no credentials, with both npm and pnpm.
 
@@ -175,7 +175,7 @@ CI runs the same build-equals-committed check on every push, so a stale `dist/` 
 
 ```sh
 npm ci --ignore-scripts
-node scripts/build.mjs                  # dist/esm and dist/cjs
+npm run build:dist                      # dist/esm and dist/cjs
 node --test test/*.test.mjs             # both builds
 node scripts/check-dist.mjs             # committed dist equals a fresh build
 npm run check:browser-types             # /versioned type-checks with no Node typings

@@ -6,6 +6,9 @@ on:
     branches: [main]
     tags: ["v*"]
 
+permissions:
+  contents: read
+
 # Linux only: hosted macOS minutes cost ten times as much, and nothing here
 # depends on the platform.
 jobs:
@@ -14,6 +17,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,6 +30,13 @@ jobs:
         run: npm run check:browser-types
       - name: Tests, ESM and CommonJS builds
         run: node --test test/*.test.mjs
+      # The kit's own golden files are append-only too. Only a pull request has a
+      # base to compare against.
+      - name: Golden files in test/Fixtures are append-only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/append-only.mjs --base "origin/$BASE_REF"
 
   consumers:
     needs: build

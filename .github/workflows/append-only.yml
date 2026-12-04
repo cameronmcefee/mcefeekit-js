@@ -3,25 +3,22 @@
 #   jobs:
 #     golden-files:
 #       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.0.0
-#       with:
-#         kit-ref: v1.0.0
 #
-# `kit-ref` must be the same tag as the `@` above: a reusable workflow can't see
-# which ref called it, and the script has to come from the same release.
+# The script comes from the same commit as this workflow file, so the tag after
+# the @ is the only version there is to keep in step.
 name: Golden files are append-only
 
 on:
   workflow_call:
     inputs:
-      kit-ref:
-        description: The mcefeekit-js tag to take the script from, such as v1.0.0.
-        type: string
-        required: true
       base:
         description: The ref to compare against. Defaults to the pull request's base branch.
         type: string
         required: false
         default: ""
+
+permissions:
+  contents: read
 
 jobs:
   append-only:
@@ -32,11 +29,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # job.workflow_sha is the commit of the workflow file that defines this job,
+      # which for a reusable workflow is this file at the caller's tag. If GitHub
+      # ever leaves it empty the next step fails, instead of taking a moving ref.
+      - name: Require the called workflow's commit
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          if [ -z "$WORKFLOW_SHA" ]; then
+            echo "Expected job.workflow_sha to name the called workflow's commit, but it is empty." >&2
+            exit 2
+          fi
       - uses: actions/checkout@v4
         with:
           repository: cameronmcefee/mcefeekit-js
-          ref: ${{ inputs.kit-ref }}
+          ref: ${{ job.workflow_sha }}
           path: .mcefeekit-js
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
