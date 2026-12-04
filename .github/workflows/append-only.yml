@@ -1,0 +1,56 @@
+# Reusable: a consuming repo's CI calls this to keep golden files append-only.
+#
+#   jobs:
+#     golden-files:
+#       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.0.0
+#       with:
+#         kit-ref: v1.0.0
+#
+# `kit-ref` must be the same tag as the `@` above: a reusable workflow can't see
+# which ref called it, and the script has to come from the same release.
+name: Golden files are append-only
+
+on:
+  workflow_call:
+    inputs:
+      kit-ref:
+        description: The mcefeekit-js tag to take the script from, such as v1.0.0.
+        type: string
+        required: true
+      base:
+        description: The ref to compare against. Defaults to the pull request's base branch.
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  append-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Full history, because the check diffs against the merge base.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: cameronmcefee/mcefeekit-js
+          ref: ${{ inputs.kit-ref }}
+          path: .mcefeekit-js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check
+        env:
+          BASE_INPUT: ${{ inputs.base }}
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: |
+          base="${BASE_INPUT:-}"
+          if [ -z "$base" ] && [ -n "${BASE_BRANCH:-}" ]; then
+            base="origin/${BASE_BRANCH}"
+          fi
+          if [ -z "$base" ]; then
+            echo "Expected a pull request or a base input, but this run has neither." >&2
+            exit 2
+          fi
+          node .mcefeekit-js/scripts/append-only.mjs --base "$base"
