@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -149,6 +149,60 @@ for (const { name: flavor, versioned, testing } of flavors) {
         upgrades: [(v0) => ({ name: v0.title, servings: 1 })],
       });
       checkGoldenFiles({ model, dir });
+    });
+
+    describe("a bare array as the legacy file", () => {
+      // v0 is a bare array of titles; v1 wraps it.
+      function library(overrides = {}) {
+        return versionedModel({
+          name: "Library",
+          store: createStore({ report: () => {} }),
+          versions: [
+            { version: 0, parse: (value) => value },
+            { version: 1, parse: (value) => ({ items: value.items }) },
+          ],
+          upgrades: [(titles) => ({ items: titles })],
+          ...overrides,
+        });
+      }
+
+      function libraryDir(label, v0) {
+        const dir = join(scratch, `${flavor}-${label}`);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "v0.json"), v0);
+        writeFileSync(join(dir, "v1.json"), '{\n  "items": [\n    "Soup"\n  ],\n  "version": 1\n}\n');
+        return dir;
+      }
+
+      it("accepts an array v0.json that round-trips byte for byte", () => {
+        const dir = libraryDir("array", '[\n  "Soup",\n  "Stew"\n]\n');
+        assert.deepEqual(checkGoldenFiles({ model: library(), dir }).files, ["v0.json", "v1.json"]);
+      });
+
+      it("accepts a scalar v0.json", () => {
+        checkGoldenFiles({ model: library(), dir: libraryDir("scalar", '"Soup"\n') });
+      });
+
+      it("fails an array v0.json that is not canonical", () => {
+        failsWith({ model: library(), dir: libraryDir("array-bytes", '["Soup","Stew"]\n') }, "v0.json", "canonical re-serialization");
+      });
+
+      it("fails an array v0.json that no longer loads", () => {
+        const model = library({
+          upgrades: [
+            () => {
+              throw new Error("cannot wrap");
+            },
+          ],
+        });
+        failsWith({ model, dir: libraryDir("array-load", '[\n  "Soup"\n]\n') }, "v0.json", "cannot wrap");
+      });
+
+      it("still needs a v1 file to be an object", () => {
+        const dir = libraryDir("v1-array", '[\n  "Soup"\n]\n');
+        writeFileSync(join(dir, "v1.json"), "[]\n");
+        failsWith({ model: library(), dir }, "v1.json", "expected a JSON object");
+      });
     });
 
     it("fails for a v1 file with the wrong kind", () => {

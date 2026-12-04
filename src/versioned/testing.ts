@@ -78,21 +78,24 @@ export function checkGoldenFiles(options: CheckGoldenFilesOptions): GoldenFilesR
       problems.push(`${where}: expected valid JSON, but parsing failed (${(error as Error).message}).`);
       continue;
     }
-    if (!isObject(parsed)) {
-      problems.push(`${where}: expected a JSON object, but received ${Array.isArray(parsed) ? "an array" : typeof parsed}.`);
+    // A version 0 file is the legacy shape, which may be a bare array or scalar.
+    if (!isObject(parsed) && version !== 0) {
+      problems.push(`${where}: expected a JSON object, but received ${Array.isArray(parsed) ? "an array" : parsed === null ? "null" : typeof parsed}.`);
       continue;
     }
 
-    const hasVersion = Object.prototype.hasOwnProperty.call(parsed, "version");
+    const hasVersion = isObject(parsed) && Object.prototype.hasOwnProperty.call(parsed, "version");
     if (version === 0) {
       if (hasVersion) problems.push(`${where}: expected no "version" key in a version 0 file, but it has one.`);
-    } else if (parsed["version"] !== version) {
-      problems.push(`${where}: expected "version": ${version}, but received ${JSON.stringify(parsed["version"])}.`);
+    } else if (!isObject(parsed) || parsed["version"] !== version) {
+      problems.push(`${where}: expected "version": ${version}, but received ${JSON.stringify(isObject(parsed) ? parsed["version"] : parsed)}.`);
       continue;
     }
 
     // The file's own version, decoded without upgrading, then written back.
-    const body = withoutKeys(parsed, model.kind === undefined || version === 0 ? ["version"] : ["version", "kind"]);
+    const body = isObject(parsed)
+      ? withoutKeys(parsed, model.kind === undefined || version === 0 ? ["version"] : ["version", "kind"])
+      : parsed;
     let decoded: unknown;
     try {
       decoded = entry.parse(body);

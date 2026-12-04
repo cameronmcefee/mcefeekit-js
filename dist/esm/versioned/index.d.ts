@@ -101,14 +101,15 @@ export interface VersionedModel<Current> {
     readonly entries: readonly VersionEntry<unknown>[];
     /**
      * Takes the parsed JSON value, upgrades it to the current version, and
-     * returns it, or reports and throws. `location` names the file or column.
+     * returns it, or reports and throws. A bare array or scalar is version 0. `location` names the file or column.
      */
     load(value: unknown, location: string): Current;
     /** Canonical bytes of `value` at the current version, as text. */
     save(value: Current): string;
     /**
      * Canonical bytes of `value` as it was saved at `version`. Version 0 is the
-     * legacy shape and gets no `version` key. The golden-file helper uses this.
+     * legacy shape: it gets no `version` key and may be any JSON value, such as a
+     * bare array. The golden-file helper uses this.
      */
     saveAt(version: number, value: unknown): string;
 }

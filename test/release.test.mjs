@@ -57,19 +57,20 @@ function tag(repo, version, ci) {
   });
 }
 
+const { version: current } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const green = (head) => [{ status: "completed", conclusion: "success", headSha: head }];
 
 describe("release script", () => {
   it("tags a clean commit that is on origin/main with a green CI run and a matching dist", () => {
     const repo = release();
-    const result = tag(repo, "1.0.0", green(repo.head));
+    const result = tag(repo, current, green(repo.head));
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(run(repo.dir, ["tag", "-l"]), "v1.0.0");
+    assert.equal(run(repo.dir, ["tag", "-l"]), `v${current}`);
   });
 
   it("asks gh for the ci.yml runs on main", () => {
     const repo = release();
-    tag(repo, "1.0.0", green(repo.head));
+    tag(repo, current, green(repo.head));
     const args = readFileSync(repo.argsFile, "utf8");
     assert.match(args, /run list --workflow ci\.yml --branch main --json status,conclusion,headSha/);
   });
@@ -79,7 +80,7 @@ describe("release script", () => {
     writeFileSync(join(repo.dir, "extra.txt"), "x\n");
     run(repo.dir, ["add", "-A"]);
     run(repo.dir, ["commit", "-q", "-m", "unpushed"]);
-    const result = tag(repo, "1.0.0", green(run(repo.dir, ["rev-parse", "HEAD"])));
+    const result = tag(repo, current, green(run(repo.dir, ["rev-parse", "HEAD"])));
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /to be on origin\/main/);
   });
@@ -92,7 +93,7 @@ describe("release script", () => {
   ]) {
     it(`refuses ${label}`, () => {
       const repo = release();
-      const result = tag(repo, "1.0.0", ci(repo.head));
+      const result = tag(repo, current, ci(repo.head));
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, pattern);
       assert.equal(run(repo.dir, ["tag", "-l"]), "");
@@ -102,11 +103,11 @@ describe("release script", () => {
   it("refuses a dirty tree, a version that does not match, and an existing tag", () => {
     const repo = release();
     writeFileSync(join(repo.dir, "stray.txt"), "x\n");
-    assert.match(tag(repo, "1.0.0", green(repo.head)).stderr, /clean working tree/);
+    assert.match(tag(repo, current, green(repo.head)).stderr, /clean working tree/);
     rmSync(join(repo.dir, "stray.txt"));
-    assert.match(tag(repo, "1.0.1", green(repo.head)).stderr, /to equal 1\.0\.1/);
-    assert.equal(tag(repo, "1.0.0", green(repo.head)).status, 0);
-    assert.match(tag(repo, "1.0.0", green(repo.head)).stderr, /not to exist/);
+    assert.match(tag(repo, "9.9.9", green(repo.head)).stderr, /to equal 9\.9\.9/);
+    assert.equal(tag(repo, current, green(repo.head)).status, 0);
+    assert.match(tag(repo, current, green(repo.head)).stderr, /not to exist/);
   });
 
   it("refuses a dist that differs from a fresh build", () => {
@@ -114,7 +115,7 @@ describe("release script", () => {
     writeFileSync(join(repo.dir, "dist", "esm", "versioned", "index.js"), "// drift\n", { flag: "a" });
     run(repo.dir, ["commit", "-qam", "drift"]);
     run(repo.dir, ["push", "-q", "origin", "main"]);
-    const result = tag(repo, "1.0.0", green(run(repo.dir, ["rev-parse", "HEAD"])));
+    const result = tag(repo, current, green(run(repo.dir, ["rev-parse", "HEAD"])));
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /to equal a fresh build/);
   });

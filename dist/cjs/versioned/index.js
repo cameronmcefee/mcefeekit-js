@@ -103,14 +103,19 @@ function versionedModel(options) {
     // only `version` 1 and later have it written, stripped, and checked.
     const reservedKeys = (version) => kind === undefined || version === undefined || version < 1 ? ["version"] : ["version", "kind"];
     const writeEnvelope = (version, value) => {
-        if (!isPlainObject(value)) {
+        // Version 0 is the shape from before versioning, which may be a bare array or
+        // scalar; every later version is an object with `version` in it.
+        if (version !== undefined && !isPlainObject(value)) {
             throw new VersionedModelError("save_not_object", `${name} expected an object to save, but received ${describe(value)}. Wrap a bare array or scalar in an object, such as { items: […] }.`);
         }
+        if (version === undefined && !isPlainObject(value))
+            return canonicalStringify(value);
         for (const reserved of reservedKeys(version)) {
             if (Object.prototype.hasOwnProperty.call(value, reserved)) {
                 throw new VersionedModelError("save_reserved_key", `${name} expected a model without a "${reserved}" key, because save writes it, but received one that has it.`);
             }
         }
+        // Both guards above leave only plain objects here.
         const envelope = copyOwn(value);
         if (version !== undefined) {
             defineOwn(envelope, "version", version);
@@ -125,10 +130,13 @@ function versionedModel(options) {
         currentVersion: newest,
         entries,
         load(value, location) {
-            if (!isPlainObject(value)) {
-                return refuse({ code: "not_object", model: name, location, arrivedVersion: describe(value) }, "a JSON object", describe(value), location);
+            // A bare array or scalar saved before versioning has no place for a
+            // `version` key, so it is version 0. Only what JSON can't hold is refused here.
+            if (!holdsInJson(value)) {
+                return refuse({ code: "not_object", model: name, location, arrivedVersion: describe(value) }, "a value JSON can hold", describe(value), location);
             }
-            const hasVersion = Object.prototype.hasOwnProperty.call(value, "version");
+            const isObject = isPlainObject(value);
+            const hasVersion = isObject && Object.prototype.hasOwnProperty.call(value, "version");
             const rawVersion = hasVersion ? value.version : 0;
             if (typeof rawVersion !== "number" || !Number.isSafeInteger(rawVersion) || rawVersion < 0) {
                 return refuse({ code: "invalid_version", model: name, location, arrivedVersion: describe(rawVersion) }, "version to be a whole number at or above 0", describe(rawVersion), location);
@@ -136,7 +144,7 @@ function versionedModel(options) {
             const version = rawVersion;
             // A version 0 body reaches its `parse` as it arrived, apart from an explicit
             // `version` key: its `kind` and legacy markers such as `format` are its own.
-            const body = copyWithout(value, reservedKeys(version));
+            const body = isObject ? copyWithout(value, reservedKeys(version)) : value;
             if (kind !== undefined && version >= 1) {
                 const arrivedKind = value.kind;
                 if (arrivedKind !== kind) {
@@ -154,7 +162,11 @@ function versionedModel(options) {
                 return refuse({ code: "newer_version", model: name, location, arrivedVersion: version, newestVersion: newest }, `version ${oldest}–${newest} (this build reads up to ${newest})`, `version ${version}, which is newer`, location);
             }
             if (version < oldest) {
-                return refuse({ code: "older_version", model: name, location, arrivedVersion: version, oldestVersion: oldest }, `version ${oldest}–${newest} (the oldest this build keeps is ${oldest})`, hasVersion ? `version ${version}, which is older` : "no version key, which reads as version 0", location);
+                return refuse({ code: "older_version", model: name, location, arrivedVersion: version, oldestVersion: oldest }, `version ${oldest}–${newest} (the oldest this build keeps is ${oldest})`, hasVersion
+                    ? `version ${version}, which is older`
+                    : isObject
+                        ? "no version key, which reads as version 0"
+                        : `${describe(value)}, which reads as version 0`, location);
             }
             let index = version - oldest;
             let current;
@@ -266,6 +278,23 @@ function write(value, path, indent, ancestors) {
 }
 function unsupported(path, expected) {
     throw new VersionedModelError("unsupported_value", `canonicalStringify expected ${expected}, at ${path}.`);
+}
+// What a JSON parser can produce. `load` takes parsed JSON, so anything else
+// is a caller bug and is reported rather than guessed at.
+function holdsInJson(value) {
+    if (value === null)
+        return true;
+    switch (typeof value) {
+        case "string":
+        case "boolean":
+            return true;
+        case "number":
+            return Number.isFinite(value);
+        case "object":
+            return Array.isArray(value) || isPlainObject(value);
+        default:
+            return false;
+    }
 }
 function isPlainObject(value) {
     // Not `instanceof Object`: values built in another realm, such as a Jest

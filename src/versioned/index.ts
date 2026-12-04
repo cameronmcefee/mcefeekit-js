@@ -160,14 +160,15 @@ export interface VersionedModel<Current> {
   readonly entries: readonly VersionEntry<unknown>[];
   /**
    * Takes the parsed JSON value, upgrades it to the current version, and
-   * returns it, or reports and throws. `location` names the file or column.
+   * returns it, or reports and throws. A bare array or scalar is version 0. `location` names the file or column.
    */
   load(value: unknown, location: string): Current;
   /** Canonical bytes of `value` at the current version, as text. */
   save(value: Current): string;
   /**
    * Canonical bytes of `value` as it was saved at `version`. Version 0 is the
-   * legacy shape and gets no `version` key. The golden-file helper uses this.
+   * legacy shape: it gets no `version` key and may be any JSON value, such as a
+   * bare array. The golden-file helper uses this.
    */
   saveAt(version: number, value: unknown): string;
 }
@@ -249,12 +250,15 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
     kind === undefined || version === undefined || version < 1 ? ["version"] : ["version", "kind"];
 
   const writeEnvelope = (version: number | undefined, value: unknown): string => {
-    if (!isPlainObject(value)) {
+    // Version 0 is the shape from before versioning, which may be a bare array or
+    // scalar; every later version is an object with `version` in it.
+    if (version !== undefined && !isPlainObject(value)) {
       throw new VersionedModelError(
         "save_not_object",
         `${name} expected an object to save, but received ${describe(value)}. Wrap a bare array or scalar in an object, such as { items: […] }.`,
       );
     }
+    if (version === undefined && !isPlainObject(value)) return canonicalStringify(value);
     for (const reserved of reservedKeys(version)) {
       if (Object.prototype.hasOwnProperty.call(value, reserved)) {
         throw new VersionedModelError(
@@ -263,7 +267,8 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
         );
       }
     }
-    const envelope: Record<string, unknown> = copyOwn(value);
+    // Both guards above leave only plain objects here.
+    const envelope = copyOwn(value as Record<string, unknown>);
     if (version !== undefined) {
       defineOwn(envelope, "version", version);
       if (kind !== undefined && version >= 1) defineOwn(envelope, "kind", kind);
@@ -277,15 +282,18 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
     currentVersion: newest,
     entries,
     load(value, location) {
-      if (!isPlainObject(value)) {
+      // A bare array or scalar saved before versioning has no place for a
+      // `version` key, so it is version 0. Only what JSON can't hold is refused here.
+      if (!holdsInJson(value)) {
         return refuse(
           { code: "not_object", model: name, location, arrivedVersion: describe(value) },
-          "a JSON object",
+          "a value JSON can hold",
           describe(value),
           location,
         );
       }
-      const hasVersion = Object.prototype.hasOwnProperty.call(value, "version");
+      const isObject = isPlainObject(value);
+      const hasVersion = isObject && Object.prototype.hasOwnProperty.call(value, "version");
       const rawVersion = hasVersion ? (value as { version: unknown }).version : 0;
       if (typeof rawVersion !== "number" || !Number.isSafeInteger(rawVersion) || rawVersion < 0) {
         return refuse(
@@ -299,7 +307,7 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
 
       // A version 0 body reaches its `parse` as it arrived, apart from an explicit
       // `version` key: its `kind` and legacy markers such as `format` are its own.
-      const body = copyWithout(value, reservedKeys(version));
+      const body = isObject ? copyWithout(value as Record<string, unknown>, reservedKeys(version)) : value;
 
       if (kind !== undefined && version >= 1) {
         const arrivedKind = (value as { kind?: unknown }).kind;
@@ -331,7 +339,11 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
         return refuse(
           { code: "older_version", model: name, location, arrivedVersion: version, oldestVersion: oldest },
           `version ${oldest}–${newest} (the oldest this build keeps is ${oldest})`,
-          hasVersion ? `version ${version}, which is older` : "no version key, which reads as version 0",
+          hasVersion
+            ? `version ${version}, which is older`
+            : isObject
+              ? "no version key, which reads as version 0"
+              : `${describe(value)}, which reads as version 0`,
           location,
         );
       }
@@ -456,6 +468,23 @@ function unsupported(path: string, expected: string): never {
     "unsupported_value",
     `canonicalStringify expected ${expected}, at ${path}.`,
   );
+}
+
+// What a JSON parser can produce. `load` takes parsed JSON, so anything else
+// is a caller bug and is reported rather than guessed at.
+function holdsInJson(value: unknown): boolean {
+  if (value === null) return true;
+  switch (typeof value) {
+    case "string":
+    case "boolean":
+      return true;
+    case "number":
+      return Number.isFinite(value);
+    case "object":
+      return Array.isArray(value) || isPlainObject(value);
+    default:
+      return false;
+  }
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

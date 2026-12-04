@@ -144,7 +144,7 @@ function runtime(tarball) {
     const esm = await import("@cameronmcefee/mcefeekit/versioned");
     const model = (v) => v.versionedModel({ name: "M", store: v.createStore({ report() {} }), versions: [{ version: 0, parse: (x) => x }], upgrades: [] });
     assert.equal(model(cjs).save({ a: 1 }), model(esm).save({ a: 1 }));
-    const error = (() => { try { model(cjs).load([], "x"); } catch (e) { return e; } })();
+    const error = (() => { try { model(cjs).load(undefined, "x"); } catch (e) { return e; } })();
     assert.ok(!(error instanceof esm.VersionedModelError), "the two builds really are separate classes");
     assert.ok(esm.isVersionedModelError(error), "isVersionedModelError still recognizes the other build's error");
   `;

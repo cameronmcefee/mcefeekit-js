@@ -196,9 +196,11 @@ for (const { name: flavor, versioned } of flavors) {
       { label: "a boolean version", value: { version: true }, code: "invalid_version", arrived: "true (a boolean)" },
       { label: "a fractional version", value: { version: 1.5 }, code: "invalid_version", arrived: "1.5 (a number)" },
       { label: "a negative version", value: { version: -1 }, code: "invalid_version", arrived: "-1 (a number)" },
-      { label: "an array", value: [1, 2], code: "not_object", arrived: "an array" },
-      { label: "null", value: null, code: "not_object", arrived: "null" },
-      { label: "a scalar", value: 7, code: "not_object", arrived: "7 (a number)" },
+      { label: "undefined", value: undefined, code: "not_object", arrived: "undefined" },
+      { label: "a function", value: () => 1, code: "not_object", arrived: "a function" },
+      { label: "a Map", value: new Map(), code: "not_object", arrived: "[object Map]" },
+      { label: "NaN", value: NaN, code: "not_object", arrived: "NaN (a number)" },
+      { label: "a bigint", value: 1n, code: "not_object", arrived: "1 (a bigint)" },
     ];
     for (const { label, value, code, arrived, message = [] } of refusals) {
       it(`reports once and throws for ${label}`, () => {
@@ -237,6 +239,67 @@ for (const { name: flavor, versioned } of flavors) {
       assert.throws(() => model.load({ version: 0 }, "y"), (e) => e.code === "older_version");
       assert.equal(issues.length, 1, "both arrived as version 0, so one report");
       assert.equal(issues[0].oldestVersion, 1);
+    });
+
+    describe("a bare array or scalar saved before versioning", () => {
+      // Version 0 is the whole array or scalar; the 0→1 step wraps it.
+      function library(store) {
+        const seen = [];
+        const model = versionedModel({
+          name: "Library",
+          store,
+          versions: [
+            { version: 0, parse: (value) => (seen.push(value), value) },
+            { version: 1, parse: identity },
+          ],
+          upgrades: [(items) => ({ items: Array.isArray(items) ? items : [items] })],
+        });
+        return { model, seen };
+      }
+
+      for (const [label, value, wrapped] of [
+        ["an array", [{ a: 1 }, { a: 2 }], [{ a: 1 }, { a: 2 }]],
+        ["an empty array", [], []],
+        ["a string", "soup", ["soup"]],
+        ["a number", 7, [7]],
+        ["a boolean", false, [false]],
+        ["null", null, [null]],
+      ]) {
+        it(`loads ${label} as version 0 and upgrades it through the wrapping step`, () => {
+          const { store, issues } = recorder();
+          const { model, seen } = library(store);
+          assert.deepEqual(model.load(value, "lib.json"), { items: wrapped });
+          assert.deepEqual(seen, [value], "parse saw it as it arrived");
+          assert.deepEqual(issues, []);
+        });
+      }
+
+      it("hands the same array to parse, not a copy that lost its shape", () => {
+        const { store } = recorder();
+        const { model, seen } = library(store);
+        const value = [1, 2];
+        model.load(value, "x");
+        assert.equal(seen[0], value);
+      });
+
+      it("refuses an array as an older version when there is no version 0", () => {
+        const { store, issues } = recorder();
+        const model = versionedModel({ name: "M", store, versions: [{ version: 1, parse: identity }], upgrades: [] });
+        assert.throws(
+          () => model.load([1], "lib.json"),
+          (e) => e.code === "older_version" && e.message.includes("an array") && e.message.includes("reads as version 0") && e.message.includes("lib.json"),
+        );
+        assert.throws(() => model.load("s", "lib.json"), (e) => e.code === "older_version");
+        assert.equal(issues[0].code, "older_version");
+      });
+
+      it("never gives an array a version, even one that looks like a key", () => {
+        const { store } = recorder();
+        const { model } = library(store);
+        const array = [1];
+        array.version = 9;
+        assert.equal(model.load(array, "x").items, array);
+      });
     });
 
     it("accepts a missing key only as version 0", () => {
@@ -398,10 +461,10 @@ for (const { name: flavor, versioned } of flavors) {
     it("dedupes non-numeric arrived versions by their description", () => {
       const { store, issues } = recorder();
       const { model } = inboxItem(store);
-      for (const value of [{ version: "x" }, { version: "x" }, { version: "y" }, [], []]) {
+      for (const value of [{ version: "x" }, { version: "x" }, { version: "y" }, undefined, undefined]) {
         assert.throws(() => model.load(value, "x"));
       }
-      assert.equal(issues.length, 4 - 1, "x once, y once, array once");
+      assert.equal(issues.length, 3, "x once, y once, undefined once");
     });
 
     it("never lets a throwing report replace the original error", () => {
@@ -470,6 +533,16 @@ for (const { name: flavor, versioned } of flavors) {
       const { store } = recorder();
       const model = versionedModel({ name: "M", kind: "k", store, versions: [{ version: 0, parse: identity }], upgrades: [] });
       assert.equal(model.save({ kind: "own", a: 1 }), '{\n  "a": 1,\n  "kind": "own",\n  "version": 0\n}\n');
+    });
+
+    it("saveAt(0) writes any JSON value as the legacy shape, but save at version 1 or later needs an object", () => {
+      const { store } = recorder();
+      const { model } = inboxItem(store);
+      assert.equal(model.saveAt(0, [1, { b: 2, a: 1 }]), '[\n  1,\n  {\n    "a": 1,\n    "b": 2\n  }\n]\n');
+      assert.equal(model.saveAt(0, "s"), '"s"\n');
+      assert.equal(model.saveAt(0, null), "null\n");
+      assert.throws(() => model.saveAt(0, undefined), (e) => e.code === "unsupported_value");
+      assert.throws(() => model.saveAt(1, [1]), (e) => e.code === "save_not_object");
     });
 
     it("saveAt writes version 0 as a legacy file with no version key", () => {

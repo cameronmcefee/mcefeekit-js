@@ -22,7 +22,7 @@ TypeScript 5.1 and later read the types under `moduleResolution` `node`, `node16
 
 - A model is a JSON object with a top-level integer `version`. The first versioned shape is 1.
 - A file with no `version` key is version 0, the shape from before versioning. Its 0→1 step can be a no-op.
-- A bare array or scalar is wrapped in an object, such as `{ "version": 1, "items": […] }`.
+- A top-level array or scalar saved before versioning is version 0 too: with no place for a `version` key, it reaches the version 0 `parse` exactly as it arrived, and the 0→1 step wraps it in an object, such as `{ "version": 1, "items": […] }`. From version 1 on, a saved value is always an object.
 - Every shipped version stays as its own type, with one upgrade step from N to N+1.
 - `kind`, where a format has one, is written next to `version` from version 1 on and checked on load. Version 0 has none.
 
@@ -64,10 +64,10 @@ Each refusal is reported through `store.report` and then thrown, with what was e
 
 | `code` | When |
 | --- | --- |
-| `not_object` | The top-level value isn’t an object. |
+| `not_object` | The value is one JSON can’t hold: `undefined`, a function, a symbol, a bigint, a non-finite number, or a non-plain object such as a `Map`. A bare array or scalar is not refused here; it is version 0. |
 | `invalid_version` | `version` isn’t a whole number at or above 0: a string, `null`, a boolean, a fraction, a negative. Only a missing key means version 0. |
 | `newer_version` | The version is newer than the newest entry. |
-| `older_version` | The version is older than the oldest entry, including a missing key when there is no version 0. |
+| `older_version` | The version is older than the oldest entry, including a missing key, a bare array, or a bare scalar when there is no version 0. |
 | `kind_mismatch` | A version 1 or later file’s `kind` isn’t the model’s. |
 | `parse_failed` | A version’s `parse` threw. |
 | `upgrade_failed` | An upgrade step threw. |
@@ -84,7 +84,7 @@ Everything this package throws is a `VersionedModelError` with a stable `name` o
 | --- | --- |
 | `invalid_definition` | `versionedModel` got versions with a gap, the wrong number of steps, or a missing name, store, or function. |
 | `invalid_store` | `createStore` got no `report` function. |
-| `save_not_object` | `save` got an array, a scalar, or `null`. |
+| `save_not_object` | `save` of version 1 or later got an array, a scalar, or `null`. `saveAt(0, …)` accepts any JSON value. |
 | `save_reserved_key` | `save` got a value that already has `version`, or `kind` for a model with a kind. |
 | `unsupported_value` | `canonicalStringify` got something JSON can’t hold. |
 
@@ -104,7 +104,7 @@ Match on `name` and `code`, never `instanceof`: the ESM and CommonJS builds each
 
 ## Golden files
 
-Keep saved files for each model in `Fixtures/<Model>/`: `v0.json`, `v1.json`, and so on, plus one extra file for each enum case or union arm that changes the shape, such as `v1-copying.json`. A `v1.json` carries its `version` and `kind`. A `v0.json` is a legacy file in canonical form with no `version` key.
+Keep saved files for each model in `Fixtures/<Model>/`: `v0.json`, `v1.json`, and so on, plus one extra file for each enum case or union arm that changes the shape, such as `v1-copying.json`. A `v1.json` carries its `version` and `kind`. A `v0.json` is a legacy file in canonical form with no `version` key, and may be any JSON value, such as a bare array, as long as it round-trips byte for byte through `saveAt(0, …)`.
 
 ```ts
 import { checkGoldenFiles } from "@cameronmcefee/mcefeekit/versioned/testing";
