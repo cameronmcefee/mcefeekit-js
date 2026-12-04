@@ -2,7 +2,13 @@
 #
 #   jobs:
 #     golden-files:
-#       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.0.0
+#       uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.1.0
+#
+# A repo on self-hosted runners passes their labels as a JSON array, because a
+# reusable workflow input can't be a list:
+#
+#       with:
+#         runs-on: '["self-hosted", "macOS"]'
 #
 # The script comes from the same commit as this workflow file, so the tag after
 # the @ is the only version there is to keep in step.
@@ -16,13 +22,18 @@ on:
         type: string
         required: false
         default: ""
+      runs-on:
+        description: 'A JSON array of runner labels, such as ["self-hosted", "macOS"].'
+        type: string
+        required: false
+        default: '["ubuntu-latest"]'
 
 permissions:
   contents: read
 
 jobs:
   append-only:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     steps:
       # Full history, because the check diffs against the merge base.

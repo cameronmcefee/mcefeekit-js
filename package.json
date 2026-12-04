@@ -1,6 +1,6 @@
 {
   "name": "@cameronmcefee/mcefeekit",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Shared JavaScript kit: versioned saved models, with a golden-file test helper.",
   "type": "module",
   "sideEffects": false,
