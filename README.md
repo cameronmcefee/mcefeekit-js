@@ -10,8 +10,8 @@ A small JavaScript kit with no runtime dependencies. It ships ESM and CommonJS b
 Install by tag. There is no registry and no token:
 
 ```sh
-npm install github:cameronmcefee/mcefeekit-js#v1.0.0
-pnpm add github:cameronmcefee/mcefeekit-js#v1.0.0
+npm install github:cameronmcefee/mcefeekit-js#v1.1.0
+pnpm add github:cameronmcefee/mcefeekit-js#v1.1.0
 ```
 
 The built files are committed in each tag, so installing never runs a build. For that reason `package.json` has no `build`, `prepare`, `prepack`, or install scripts, which would make npm install every devDependency when it installs from git; a test asserts it. pnpm’s `onlyBuiltDependencies` setting and Node’s refusal to strip types inside `node_modules` don’t matter.
@@ -155,10 +155,13 @@ A repo can instead call the reusable workflow, which checks out the history and 
 ```yaml
 jobs:
   golden-files:
-    uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.0.0
+    uses: cameronmcefee/mcefeekit-js/.github/workflows/append-only.yml@v1.1.0
+    # Optional: a JSON array of runner labels. Defaults to ["ubuntu-latest"].
+    with:
+      runs-on: '["self-hosted", "macOS"]'
 ```
 
-The workflow takes the script from the same commit as the workflow file, so the tag after the `@` is the only version to keep. It has `contents: read` permission only.
+The workflow takes the script from the same commit as the workflow file, so the tag after the `@` is the only version to keep. It has `contents: read` permission only. The steps use only POSIX shell, `git`, and Node, so they run on Linux and macOS runners alike.
 
 ## Releasing
 

@@ -61,3 +61,11 @@ jobs:
         run: node scripts/consumers.mjs pnpm
       - name: Types resolve under every module setting (attw)
         run: node scripts/consumers.mjs attw
+
+  # Calls the reusable workflow from this checkout, with the runner input passed
+  # explicitly, so the input path is exercised. Only a pull request has a base.
+  golden-files:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/append-only.yml
+    with:
+      runs-on: '["ubuntu-latest"]'
