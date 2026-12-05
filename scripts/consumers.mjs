@@ -210,12 +210,17 @@ test("loads and upgrades", () => {
   expect(model.load({ title: "Soup" }, "a.json")).toEqual({ name: "Soup" });
 });
 
-test("refuses a newer version and reports it once", () => {
-  for (let i = 0; i < 3; i += 1) {
-    expect(() => model.load({ version: 9 }, "b.json")).toThrow(/newer/);
-  }
-  expect(issues).toEqual(["newer_version"]);
+test("refuses a newer version without reporting it", () => {
+  expect(() => model.load({ version: 9 }, "b.json")).toThrow(/newer/);
+  expect(issues).toEqual([]);
   try { model.load({ version: 9 }, "b.json"); } catch (error) { expect(isVersionedModelError(error)).toBe(true); }
+});
+
+test("refuses an invalid version and reports it once", () => {
+  for (let i = 0; i < 3; i += 1) {
+    expect(() => model.load({ version: "x" }, "c.json")).toThrow();
+  }
+  expect(issues).toEqual(["invalid_version"]);
 });
 
 test("the golden helper loads under Jest", () => {
