@@ -20,6 +20,21 @@ export function isVersionedModelError(value) {
         typeof value.code === "string");
 }
 /**
+ * Whether `load` hands an issue to `report`. A file from a newer build is a
+ * person who hasn't updated, not a defect, so reporting it would only add noise
+ * to the error tracker; the app catches `newer_version` and asks them to update.
+ * A `Record` over every code makes a new issue code decide, or fail to compile.
+ */
+const reportedCodes = {
+    not_object: true,
+    invalid_version: true,
+    newer_version: false,
+    older_version: true,
+    kind_mismatch: true,
+    parse_failed: true,
+    upgrade_failed: true,
+};
+/**
  * Build one store per app and pass it to every model, so a refusal always has
  * somewhere to go and repeats in one launch are sent once.
  */
@@ -85,11 +100,13 @@ export function versionedModel(options) {
     const refuse = (issue, expected, arrived, location, cause) => {
         const message = `${name} expected ${expected}, but received ${arrived}, in ${location}.`;
         const error = new VersionedModelError(issue.code, message, cause);
-        try {
-            store.report({ ...issue, message });
-        }
-        catch (reportFailure) {
-            error.reportFailure = reportFailure;
+        if (reportedCodes[issue.code]) {
+            try {
+                store.report({ ...issue, message });
+            }
+            catch (reportFailure) {
+                error.reportFailure = reportFailure;
+            }
         }
         throw error;
     };

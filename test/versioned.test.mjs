@@ -184,13 +184,6 @@ for (const { name: flavor, versioned } of flavors) {
     });
 
     const refusals = [
-      {
-        label: "a newer version",
-        value: { version: 3 },
-        code: "newer_version",
-        arrived: 3,
-        message: ["InboxItem expected", "this build reads up to 2", "received version 3", "in inbox/a.json"],
-      },
       { label: "a string version", value: { version: "1" }, code: "invalid_version", arrived: '"1" (a string)' },
       { label: "a null version", value: { version: null }, code: "invalid_version", arrived: "null" },
       { label: "a boolean version", value: { version: true }, code: "invalid_version", arrived: "true (a boolean)" },
@@ -223,6 +216,21 @@ for (const { name: flavor, versioned } of flavors) {
         assert.match(issues[0].message, /^InboxItem expected /);
       });
     }
+
+    it("throws a newer version without reporting it, so the app can ask the person to update", () => {
+      const { store, issues } = recorder();
+      const { model } = inboxItem(store);
+      assert.throws(
+        () => model.load({ version: 3 }, "inbox/a.json"),
+        (error) =>
+          error.name === "VersionedModelError" &&
+          error.code === "newer_version" &&
+          ["InboxItem expected", "this build reads up to 2", "received version 3", "in inbox/a.json"].every((part) =>
+            error.message.includes(part),
+          ),
+      );
+      assert.deepEqual(issues, []);
+    });
 
     it("refuses a version older than the oldest kept, including a missing key", () => {
       const { store, issues } = recorder();
@@ -422,28 +430,39 @@ for (const { name: flavor, versioned } of flavors) {
   });
 
   describe(`report (${flavor})`, () => {
+    // Numeric arrived versions that are still reported: older than the oldest kept.
+    const keepsFromThree = (store, name = "Kept") =>
+      versionedModel({
+        name,
+        store,
+        versions: [
+          { version: 3, parse: identity },
+          { version: 4, parse: identity },
+        ],
+        upgrades: [identity],
+      });
+
+
     it("sends one report for many files that arrive at the same version", () => {
       const { store, issues } = recorder();
-      const { model } = inboxItem(store);
+      const model = keepsFromThree(store);
       for (let index = 0; index < 40; index += 1) {
-        assert.throws(() => model.load({ version: 5 }, `inbox/${index}.json`), (e) => e.code === "newer_version");
+        assert.throws(() => model.load({ version: 1 }, `inbox/${index}.json`), (e) => e.code === "older_version");
       }
       assert.equal(issues.length, 1);
     });
 
     it("reports again for a different arrived version", () => {
       const { store, issues } = recorder();
-      const { model } = inboxItem(store);
-      for (const version of [5, 6, 5]) assert.throws(() => model.load({ version }, "x"));
-      assert.deepEqual(issues.map((issue) => issue.arrivedVersion), [5, 6]);
+      const model = keepsFromThree(store);
+      for (const version of [1, 2, 1]) assert.throws(() => model.load({ version }, "x"));
+      assert.deepEqual(issues.map((issue) => issue.arrivedVersion), [1, 2]);
     });
 
     it("dedupes per model, not across models", () => {
       const { store, issues } = recorder();
-      const make = (name) =>
-        versionedModel({ name, store, versions: [{ version: 1, parse: identity }], upgrades: [] });
-      for (const model of [make("A"), make("B"), make("A")]) {
-        assert.throws(() => model.load({ version: 9 }, "x"));
+      for (const model of [keepsFromThree(store, "A"), keepsFromThree(store, "B"), keepsFromThree(store, "A")]) {
+        assert.throws(() => model.load({ version: 1 }, "x"));
       }
       assert.deepEqual(issues.map((issue) => issue.model), ["A", "B"]);
     });
@@ -452,8 +471,7 @@ for (const { name: flavor, versioned } of flavors) {
       const first = recorder();
       const second = recorder();
       for (const { store } of [first, second]) {
-        const { model } = inboxItem(store);
-        assert.throws(() => model.load({ version: 9 }, "x"));
+        assert.throws(() => keepsFromThree(store).load({ version: 1 }, "x"));
       }
       assert.equal(first.issues.length + second.issues.length, 2);
     });
@@ -474,10 +492,10 @@ for (const { name: flavor, versioned } of flavors) {
           throw reportFailure;
         },
       });
-      const { model } = inboxItem(store);
+      const model = keepsFromThree(store);
       assert.throws(
-        () => model.load({ version: 9 }, "x.json"),
-        (e) => e.code === "newer_version" && e.reportFailure === reportFailure,
+        () => model.load({ version: 1 }, "x.json"),
+        (e) => e.code === "older_version" && e.reportFailure === reportFailure,
       );
     });
   });

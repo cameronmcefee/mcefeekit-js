@@ -1,7 +1,11 @@
 // This file must stay free of `node:` imports and Node types: it ships in app
 // bundles, and `npm run check:browser-types` compiles it with no Node typings.
 
-/** Why a load, save, or definition was refused. These strings are stable API. */
+/**
+ * Why a load, save, or definition was refused. These strings are stable API.
+ * `newer_version` is thrown but not reported: the app should catch it and ask
+ * the person to update.
+ */
 export type VersionedModelErrorCode =
   | "not_object"
   | "invalid_version"
@@ -59,7 +63,10 @@ interface IssueBase {
   readonly message: string;
 }
 
-/** What `report` receives. Switch on `code`. */
+/**
+ * What `report` receives. Switch on `code`. `load` throws `newer_version` too,
+ * but never reports it: catch it and ask the person to update.
+ */
 export type VersionedIssue =
   | (IssueBase & { readonly code: "not_object" })
   | (IssueBase & { readonly code: "invalid_version" })
@@ -77,6 +84,22 @@ export type VersionedIssue =
       readonly toVersion: number;
       readonly cause: unknown;
     });
+
+/**
+ * Whether `load` hands an issue to `report`. A file from a newer build is a
+ * person who hasn't updated, not a defect, so reporting it would only add noise
+ * to the error tracker; the app catches `newer_version` and asks them to update.
+ * A `Record` over every code makes a new issue code decide, or fail to compile.
+ */
+const reportedCodes: Record<VersionedIssue["code"], boolean> = {
+  not_object: true,
+  invalid_version: true,
+  newer_version: false,
+  older_version: true,
+  kind_mismatch: true,
+  parse_failed: true,
+  upgrade_failed: true,
+};
 
 /** A distributive `Omit`, so the discriminated union survives. */
 type WithoutMessage<T> = T extends unknown ? Omit<T, "message"> : never;
@@ -160,7 +183,8 @@ export interface VersionedModel<Current> {
   readonly entries: readonly VersionEntry<unknown>[];
   /**
    * Takes the parsed JSON value, upgrades it to the current version, and
-   * returns it, or reports and throws. A bare array or scalar is version 0. `location` names the file or column.
+   * returns it, or reports and throws (a `newer_version` throws without
+   * reporting, so the app can ask the person to update). A bare array or scalar is version 0. `location` names the file or column.
    */
   load(value: unknown, location: string): Current;
   /** Canonical bytes of `value` at the current version, as text. */
@@ -236,10 +260,12 @@ export function versionedModel<Ts extends readonly [unknown, ...unknown[]]>(
   ): never => {
     const message = `${name} expected ${expected}, but received ${arrived}, in ${location}.`;
     const error = new VersionedModelError(issue.code, message, cause);
-    try {
-      store.report({ ...issue, message } as VersionedIssue);
-    } catch (reportFailure) {
-      error.reportFailure = reportFailure;
+    if (reportedCodes[issue.code]) {
+      try {
+        store.report({ ...issue, message } as VersionedIssue);
+      } catch (reportFailure) {
+        error.reportFailure = reportFailure;
+      }
     }
     throw error;
   };
