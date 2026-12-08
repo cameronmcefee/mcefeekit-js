@@ -1,4 +1,8 @@
-/** Why a load, save, or definition was refused. These strings are stable API. */
+/**
+ * Why a load, save, or definition was refused. These strings are stable API.
+ * `newer_version` is thrown but not reported: the app should catch it and ask
+ * the person to update.
+ */
 export type VersionedModelErrorCode = "not_object" | "invalid_version" | "newer_version" | "older_version" | "kind_mismatch" | "parse_failed" | "upgrade_failed" | "invalid_definition" | "invalid_store" | "save_not_object" | "save_reserved_key" | "unsupported_value";
 /**
  * Everything this package throws. Match on `name` and `code`, not `instanceof`:
@@ -28,7 +32,10 @@ interface IssueBase {
     /** The same text the thrown error carries: what was expected, what arrived, and where. */
     readonly message: string;
 }
-/** What `report` receives. Switch on `code`. */
+/**
+ * What `report` receives. Switch on `code`. `load` throws `newer_version` too,
+ * but never reports it: catch it and ask the person to update.
+ */
 export type VersionedIssue = (IssueBase & {
     readonly code: "not_object";
 }) | (IssueBase & {
@@ -101,7 +108,8 @@ export interface VersionedModel<Current> {
     readonly entries: readonly VersionEntry<unknown>[];
     /**
      * Takes the parsed JSON value, upgrades it to the current version, and
-     * returns it, or reports and throws. A bare array or scalar is version 0. `location` names the file or column.
+     * returns it, or reports and throws (a `newer_version` throws without
+     * reporting, so the app can ask the person to update). A bare array or scalar is version 0. `location` names the file or column.
      */
     load(value: unknown, location: string): Current;
     /** Canonical bytes of `value` at the current version, as text. */
